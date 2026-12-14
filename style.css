@@ -236,7 +236,7 @@ select {
   75% { transform: translateX(3px); }
 }
 
-/* Толстые линии между блоками 3×3 */
+/* Жирные линии между блоками 3x3 */
 .board .cell:nth-child(n+19):nth-child(-n+27),
 .board .cell:nth-child(n+46):nth-child(-n+54) {
   border-bottom: 3px solid var(--pink-700);
@@ -352,7 +352,7 @@ select {
   transform: translateY(2px) scale(0.96);
 }
 
-/* Компьютер */
+/* Адаптив */
 @media (min-width: 700px) {
   .app {
     max-width: 560px;
