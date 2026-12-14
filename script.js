@@ -11,6 +11,7 @@ const overlayTitle = document.getElementById("overlayTitle");
 const overlayText = document.getElementById("overlayText");
 
 let grid = [];
+let solution = [];
 let given = [];
 let selected = null;
 let activeNum = null;
@@ -18,6 +19,7 @@ let mistakes = 0;
 let score = 0;
 let seconds = 0;
 let timer = null;
+let gameOver = false;
 
 function formatTime(s) {
   const min = String(Math.floor(s / 60)).padStart(2, "0");
@@ -25,20 +27,39 @@ function formatTime(s) {
   return min + ":" + sec;
 }
 
-function canPlace(row, col, num) {
+function canPlace(boardArr, row, col, num) {
   for (let i = 0; i < 9; i++) {
-    if (grid[row * 9 + i] === num) return false;
-    if (grid[i * 9 + col] === num) return false;
+    if (boardArr[row * 9 + i] === num) return false;
+    if (boardArr[i * 9 + col] === num) return false;
   }
 
   const startRow = Math.floor(row / 3) * 3;
   const startCol = Math.floor(col / 3) * 3;
   for (let r = 0; r < 3; r++) {
     for (let c = 0; c < 3; c++) {
-      if (grid[(startRow + r) * 9 + startCol + c] === num) return false;
+      if (boardArr[(startRow + r) * 9 + startCol + c] === num) return false;
     }
   }
   return true;
+}
+
+function solveSudoku(boardArr) {
+  const arr = boardArr.slice();
+  function backtrack() {
+    const empty = arr.indexOf(0);
+    if (empty === -1) return true;
+    const row = Math.floor(empty / 9);
+    const col = empty % 9;
+    for (let num = 1; num <= 9; num++) {
+      if (canPlace(arr, row, col, num)) {
+        arr[empty] = num;
+        if (backtrack()) return true;
+        arr[empty] = 0;
+      }
+    }
+    return false;
+  }
+  return backtrack() ? arr : null;
 }
 
 function draw() {
@@ -61,12 +82,29 @@ function newGame() {
   const puzzle = puzzles[Math.floor(Math.random() * puzzles.length)];
 
   grid = puzzle.split("").map(Number);
+  solution = solveSudoku(grid);
+
+  // Fallback: попробовать другую головоломку, если у первой нет решения
+  if (!solution) {
+    const other = puzzles.find((p) => p !== puzzle) || puzzle;
+    grid = other.split("").map(Number);
+    solution = solveSudoku(grid);
+  }
+
+  // Последний fallback на заведомо решаемую головоломку
+  if (!solution) {
+    const fallback = "000260701680070090190004500820100040004602900050003028009300074040050036703018000";
+    grid = fallback.split("").map(Number);
+    solution = solveSudoku(grid);
+  }
+
   given = grid.map((value) => value !== 0);
   selected = null;
   activeNum = null;
   mistakes = 0;
   score = 0;
   seconds = 0;
+  gameOver = false;
 
   mistakesEl.textContent = "0 / 3";
   scoreEl.textContent = "0";
@@ -84,6 +122,7 @@ function newGame() {
 }
 
 function endGame(title, text) {
+  gameOver = true;
   clearInterval(timer);
   overlayTitle.textContent = title;
   overlayText.textContent = text;
@@ -94,12 +133,12 @@ function place(num) {
   activeNum = num;
   draw();
 
+  if (gameOver) return;
   if (selected === null || given[selected] || grid[selected] === num) return;
+  if (!solution) return;
 
-  const row = Math.floor(selected / 9);
-  const col = selected % 9;
-
-  if (!canPlace(row, col, num)) {
+  // Проверяем ход по решению: цифры ставятся только правильные.
+  if (solution[selected] !== num) {
     mistakes++;
     score = Math.max(0, score - 5);
     mistakesEl.textContent = mistakes + " / 3";
@@ -107,7 +146,9 @@ function place(num) {
     cells[selected].classList.add("wrong");
     setTimeout(draw, 400);
 
-    if (mistakes >= 3) endGame("Игра окончена 🥀", "Слишком много ошибок");
+    if (mistakes >= 3) {
+      endGame("Игра окончена", "Вы сделали 3 ошибки. Попробуйте ещё раз!");
+    }
     return;
   }
 
@@ -119,7 +160,7 @@ function place(num) {
   if (!grid.includes(0)) {
     score += 100;
     scoreEl.textContent = score;
-    endGame("Победа! 🌸", "Время " + formatTime(seconds) + " · Очки " + score);
+    endGame("Победа! 🎉", "Время: " + formatTime(seconds) + " • Очки: " + score);
   }
 }
 
