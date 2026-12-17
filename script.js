@@ -1,4 +1,4 @@
-const board = document.getElementById("board");
+﻿const board = document.getElementById("board");
 const cells = [...board.children];
 const numpad = document.getElementById("numpad");
 const timerEl = document.getElementById("timer");
@@ -62,16 +62,52 @@ function solveSudoku(boardArr) {
   return backtrack() ? arr : null;
 }
 
+function isNumberComplete(num) {
+  let count = 0;
+  for (let i = 0; i < 81; i++) {
+    if (grid[i] === num) count++;
+  }
+  return count === 9;
+}
+
+function updateNumpad() {
+  numpad.querySelectorAll(".num-btn").forEach((btn) => {
+    const num = Number(btn.dataset.num);
+    const done = isNumberComplete(num);
+    btn.classList.toggle("completed", done);
+    btn.disabled = done;
+  });
+  if (activeNum !== null && isNumberComplete(activeNum)) {
+    activeNum = null;
+  }
+}
+
 function draw() {
+  const selRow = selected === null ? -1 : Math.floor(selected / 9);
+  const selCol = selected === null ? -1 : selected % 9;
+
   cells.forEach((cell, i) => {
     cell.className = "cell";
     cell.textContent = grid[i] || "";
 
+    const row = Math.floor(i / 9);
+    const col = i % 9;
+
     if (given[i]) cell.classList.add("given");
     if (!given[i] && grid[i]) cell.classList.add("user");
+
+    if (selected !== null && i !== selected) {
+      const sameRow = row === selRow;
+      const sameCol = col === selCol;
+      if (sameRow || sameCol) {
+        cell.classList.add("related");
+      }
+    }
+
     if (activeNum !== null && grid[i] === activeNum && i !== selected) {
       cell.classList.add("same");
     }
+
     if (i === selected) cell.classList.add("selected");
   });
 }
@@ -84,14 +120,14 @@ function newGame() {
   grid = puzzle.split("").map(Number);
   solution = solveSudoku(grid);
 
-  // Fallback: попробовать другую головоломку, если у первой нет решения
+  // Fallback: если основная головоломка не решилась, пробуем вторую.
   if (!solution) {
     const other = puzzles.find((p) => p !== puzzle) || puzzle;
     grid = other.split("").map(Number);
     solution = solveSudoku(grid);
   }
 
-  // Последний fallback на заведомо решаемую головоломку
+  // Последний fallback на известную валидную головоломку.
   if (!solution) {
     const fallback = "000260701680070090190004500820100040004602900050003028009300074040050036703018000";
     grid = fallback.split("").map(Number);
@@ -118,6 +154,7 @@ function newGame() {
     timerEl.textContent = formatTime(seconds);
   }, 1000);
 
+  updateNumpad();
   draw();
 }
 
@@ -130,14 +167,21 @@ function endGame(title, text) {
 }
 
 function place(num) {
+  if (isNumberComplete(num)) {
+    activeNum = null;
+    draw();
+    return;
+  }
+
   activeNum = num;
   draw();
 
   if (gameOver) return;
-  if (selected === null || given[selected] || grid[selected] === num) return;
+  if (selected === null || given[selected]) return;
+  if (grid[selected] === num) return;
   if (!solution) return;
 
-  // Проверяем ход по решению: цифры ставятся только правильные.
+  // Ввод только правильной цифры: ошибку отмечаем, но поле не заполняем.
   if (solution[selected] !== num) {
     mistakes++;
     score = Math.max(0, score - 5);
@@ -155,6 +199,8 @@ function place(num) {
   grid[selected] = num;
   score += 10;
   scoreEl.textContent = score;
+
+  updateNumpad();
   draw();
 
   if (!grid.includes(0)) {
@@ -168,13 +214,14 @@ board.addEventListener("click", (event) => {
   const cell = event.target.closest(".cell");
   if (!cell) return;
   selected = cells.indexOf(cell);
-  activeNum = grid[selected] || null;
+  const value = grid[selected] || null;
+  activeNum = value !== null && !isNumberComplete(value) ? value : activeNum;
   draw();
 });
 
 numpad.addEventListener("click", (event) => {
   const button = event.target.closest(".num-btn");
-  if (button) place(Number(button.dataset.num));
+  if (button && !button.disabled) place(Number(button.dataset.num));
 });
 
 document.getElementById("newGameBtn").addEventListener("click", newGame);
